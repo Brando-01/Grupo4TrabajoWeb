@@ -60,11 +60,29 @@ export const UserProvider = ({ children }) => {
   };
 
   const toggleUserStatus = (id) => {
-    setUsers(prev => 
-      prev.map(user => 
-        user.id === id ? { ...user, isActive: !user.isActive } : user
-      )
-    );
+    setUsers(prev => {
+      const updated = prev.map(user => user.id === id ? { ...user, isActive: !user.isActive } : user);
+
+      // Also sync with magicUsers stored in localStorage (credentials)
+      try {
+        const magicUsers = JSON.parse(localStorage.getItem('magicUsers') || '[]');
+        const changedUser = updated.find(u => u.id === id);
+        if (changedUser) {
+          const muUpdated = magicUsers.map(mu => {
+            // match by id or by username/email
+            if (String(mu.id) === String(changedUser.id) || (mu.username && changedUser.nickname && mu.username === changedUser.nickname) || (mu.email && changedUser.email && mu.email === changedUser.email)) {
+              return { ...mu, isActive: changedUser.isActive };
+            }
+            return mu;
+          });
+          localStorage.setItem('magicUsers', JSON.stringify(muUpdated));
+        }
+      } catch (e) {
+        console.error('❌ Error sincronizando magicUsers en localStorage:', e);
+      }
+
+      return updated;
+    });
     console.log('🔄 Estado cambiado para usuario:', id);
   };
 

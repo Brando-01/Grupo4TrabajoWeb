@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useUser } from '../context/UserContext';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import '../../assets/estilos4.css';
 
@@ -8,6 +9,7 @@ const LoginForm = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const { users } = useUser();
 
   // Autocompletar si viene de verificación
   useEffect(() => {
@@ -37,10 +39,20 @@ const LoginForm = () => {
       return;
     }
 
-    // ✅ CORREGIDO: Buscar primero en usuarios predefinidos
-    let user = validUsers.find(
-      u => u.username.toLowerCase() === username.toLowerCase() && u.password === password
-    );
+    // Buscar primero en usuarios del contexto (usuarios registrados)
+    let user = null;
+    try {
+      user = users.find(u => (u.nickname && u.nickname.toLowerCase() === username.toLowerCase()) && u.password === password);
+    } catch (err) {
+      user = null;
+    }
+
+    // Si no está en contexto, buscar en usuarios predefinidos
+    if (!user) {
+      user = validUsers.find(
+        u => u.username.toLowerCase() === username.toLowerCase() && u.password === password
+      );
+    }
 
     console.log('🔍 Buscando usuario:', username.toLowerCase());
     console.log('📋 Usuarios predefinidos:', validUsers.map(u => u.username));
@@ -54,6 +66,10 @@ const LoginForm = () => {
           u => (u.username && u.username.toLowerCase() === username.toLowerCase()) && u.password === password
         );
         console.log('✅ Usuario encontrado en dinámicos:', user ? 'SÍ' : 'NO');
+        if (user && user.isActive === false) {
+          setError('❌ Usuario desactivado. No puedes iniciar sesión.');
+          return;
+        }
       } catch (error) {
         console.error('Error cargando usuarios dinámicos:', error);
       }
@@ -62,6 +78,11 @@ const LoginForm = () => {
     }
 
     if (user) {
+      // Si el usuario tiene isActive === false, bloquear login
+      if (user.isActive === false) {
+        setError('❌ Usuario desactivado. Si intentas ingresar de nuevo, no podrás acceder.');
+        return;
+      }
       // Forzar rol admin si el usuario es archimago
       const forcedRole = user.username.toLowerCase() === 'archimago' ? 'admin' : user.role;
       // Guardar sesión
